@@ -127,7 +127,12 @@ No Hard Delete
 
 Use UUID
 
-Use UTC
+Use UTC (store timestamps as UTC)
+
+Timezone: 2 layers (ADR-012)
+
+- Timestamp hiển thị theo `users.timezone`.
+- Ngày nghiệp vụ dùng chung (attendance/report/billing/dashboard) neo theo `schools.timezone`.
 
 Audit Log
 

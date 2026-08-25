@@ -13,11 +13,15 @@ Principles:
 - Role-based authorization per endpoint.
 - Avoid business logic in frontend.
 
-Base path:
+API groups (ADR-009 — một deployable, chia route theo client):
 
 ```text
-/api/v1
+/web-api/v1      Website Admin  (owner, admin)
+/mobile-api/v1   Mobile app     (teacher, parent)
+/api/v1/auth     Shared auth    (login/refresh/logout — dùng chung cho cả 2 client)
 ```
+
+Không có `admin-api` trong MVP (ADR-010: provisioning school/owner bằng script/CLI nội bộ, chưa có subscription/billing). Web và Mobile dùng chung Service layer nhưng có DTO riêng.
 
 ## 2. Authentication
 
@@ -56,15 +60,24 @@ Response:
 }
 ```
 
-### 2.2 Select School Context
+### 2.2 Select School Context And Acting Role
 
-Frontend sends:
+Frontend sends the tenant selector, and — on Mobile, where a user may hold
+several roles in one school — the acting role (ADR-011):
 
 ```http
 X-School-Id: uuid
+X-Acting-Role: teacher   # optional; mobile sends teacher|parent
 ```
 
-Backend must verify the authenticated user belongs to this school.
+Tenant resolution (không tin client body):
+
+1. Auth middleware verify JWT signature tại chỗ → `user_id` (ADR-009).
+2. Tenant middleware đọc `X-School-Id`, verify membership qua `school_users`.
+3. Acting role: Web mặc định owner/admin; Mobile lấy từ `X-Acting-Role` (phải là role user thực sự có); nếu không gửi, chọn role ưu tiên cao nhất user có trong group đó.
+4. Mỗi API group giới hạn acting role: `/web-api` chỉ owner/admin; `/mobile-api` chỉ teacher/parent.
+
+Request context mang `(school_id, user_id, acting_role)`; Authorization Matrix (§15) enforce theo `acting_role`. Resource-scope (teacher → lớp được gán, parent → con liên kết) do service layer kiểm tra thêm.
 
 ## 3. Error Format
 
@@ -120,7 +133,7 @@ List response:
 ### 5.1 Get Current School
 
 ```http
-GET /api/v1/school
+GET /web-api/v1/school
 ```
 
 Roles: owner, admin.
@@ -128,7 +141,7 @@ Roles: owner, admin.
 ### 5.2 Update School
 
 ```http
-PATCH /api/v1/school
+PATCH /web-api/v1/school
 ```
 
 Roles: owner, admin.
@@ -151,7 +164,7 @@ Request:
 ### 6.1 Admin Dashboard
 
 ```http
-GET /api/v1/dashboard/overview?date=2026-07-25
+GET /web-api/v1/dashboard/overview?date=2026-07-25
 ```
 
 Roles: owner, admin.
@@ -176,7 +189,7 @@ Response:
 ### 7.1 List Leads
 
 ```http
-GET /api/v1/leads?status=new&source=facebook&page=1&page_size=20
+GET /web-api/v1/leads?status=new&source=facebook&page=1&page_size=20
 ```
 
 Roles: owner, admin.
@@ -184,7 +197,7 @@ Roles: owner, admin.
 ### 7.2 Create Lead
 
 ```http
-POST /api/v1/leads
+POST /web-api/v1/leads
 ```
 
 Request:
@@ -202,13 +215,13 @@ Request:
 ### 7.3 Update Lead
 
 ```http
-PATCH /api/v1/leads/{lead_id}
+PATCH /web-api/v1/leads/{lead_id}
 ```
 
 ### 7.4 Add Lead Activity
 
 ```http
-POST /api/v1/leads/{lead_id}/activities
+POST /web-api/v1/leads/{lead_id}/activities
 ```
 
 Request:
@@ -224,7 +237,7 @@ Request:
 ### 7.5 Convert Lead To Student
 
 ```http
-POST /api/v1/leads/{lead_id}/convert
+POST /web-api/v1/leads/{lead_id}/convert
 ```
 
 Request:
@@ -250,7 +263,7 @@ Request:
 ### 8.1 List Students
 
 ```http
-GET /api/v1/students?class_id=uuid&status=active&search=an
+GET /web-api/v1/students?class_id=uuid&status=active&search=an
 ```
 
 Roles: owner, admin, teacher with class scope.
@@ -258,7 +271,7 @@ Roles: owner, admin, teacher with class scope.
 ### 8.2 Create Student
 
 ```http
-POST /api/v1/students
+POST /web-api/v1/students
 ```
 
 Roles: owner, admin.
@@ -266,7 +279,7 @@ Roles: owner, admin.
 ### 8.3 Get Student
 
 ```http
-GET /api/v1/students/{student_id}
+GET /web-api/v1/students/{student_id}
 ```
 
 Roles:
@@ -278,7 +291,7 @@ Roles:
 ### 8.4 Update Student
 
 ```http
-PATCH /api/v1/students/{student_id}
+PATCH /web-api/v1/students/{student_id}
 ```
 
 Roles: owner, admin.
@@ -286,7 +299,7 @@ Roles: owner, admin.
 ### 8.5 Add Guardian To Student
 
 ```http
-POST /api/v1/students/{student_id}/guardians
+POST /web-api/v1/students/{student_id}/guardians
 ```
 
 Roles: owner, admin.
@@ -294,12 +307,12 @@ Roles: owner, admin.
 ## 9. Class APIs
 
 ```http
-GET /api/v1/classes
-POST /api/v1/classes
-GET /api/v1/classes/{class_id}
-PATCH /api/v1/classes/{class_id}
-POST /api/v1/classes/{class_id}/teachers
-POST /api/v1/classes/{class_id}/students
+GET /web-api/v1/classes
+POST /web-api/v1/classes
+GET /web-api/v1/classes/{class_id}
+PATCH /web-api/v1/classes/{class_id}
+POST /web-api/v1/classes/{class_id}/teachers
+POST /web-api/v1/classes/{class_id}/students
 ```
 
 Roles:
@@ -312,7 +325,7 @@ Roles:
 ### 10.1 Today
 
 ```http
-GET /api/v1/mobile/teacher/today?date=2026-07-25
+GET /mobile-api/v1/teacher/today?date=2026-07-25
 ```
 
 Response:
@@ -335,13 +348,13 @@ Response:
 ### 10.2 Class Roster
 
 ```http
-GET /api/v1/mobile/teacher/classes/{class_id}/students
+GET /mobile-api/v1/teacher/classes/{class_id}/students
 ```
 
 ### 10.3 Submit Attendance
 
 ```http
-POST /api/v1/mobile/teacher/classes/{class_id}/attendance
+POST /mobile-api/v1/teacher/classes/{class_id}/attendance
 ```
 
 Request:
@@ -364,7 +377,7 @@ Request:
 ### 11.1 Upsert Daily Report
 
 ```http
-PUT /api/v1/daily-reports/{student_id}/{date}
+PUT /mobile-api/v1/daily-reports/{student_id}/{date}
 ```
 
 Roles: teacher assigned to class, owner, admin.
@@ -372,7 +385,7 @@ Roles: teacher assigned to class, owner, admin.
 ### 11.2 Generate AI Comment
 
 ```http
-POST /api/v1/daily-reports/{daily_report_id}/ai-comment
+POST /mobile-api/v1/daily-reports/{daily_report_id}/ai-comment
 ```
 
 Response:
@@ -386,7 +399,7 @@ Response:
 ### 11.3 Send Daily Report
 
 ```http
-POST /api/v1/daily-reports/{daily_report_id}/send
+POST /mobile-api/v1/daily-reports/{daily_report_id}/send
 ```
 
 Controls:
@@ -399,25 +412,25 @@ Controls:
 ### 12.1 My Children
 
 ```http
-GET /api/v1/mobile/parent/children
+GET /mobile-api/v1/parent/children
 ```
 
 ### 12.2 Timeline
 
 ```http
-GET /api/v1/mobile/parent/children/{student_id}/timeline?page=1&page_size=20
+GET /mobile-api/v1/parent/children/{student_id}/timeline?page=1&page_size=20
 ```
 
 ### 12.3 Tuition
 
 ```http
-GET /api/v1/mobile/parent/children/{student_id}/invoices
+GET /mobile-api/v1/parent/children/{student_id}/invoices
 ```
 
 ### 12.4 Leave Request
 
 ```http
-POST /api/v1/mobile/parent/children/{student_id}/leave-requests
+POST /mobile-api/v1/parent/children/{student_id}/leave-requests
 ```
 
 Request:
@@ -433,13 +446,13 @@ Request:
 ## 13. Tuition APIs
 
 ```http
-GET /api/v1/invoices
-POST /api/v1/invoices
-GET /api/v1/invoices/{invoice_id}
-PATCH /api/v1/invoices/{invoice_id}
-POST /api/v1/invoices/{invoice_id}/publish
-POST /api/v1/invoices/{invoice_id}/payments
-POST /api/v1/invoices/{invoice_id}/remind
+GET /web-api/v1/invoices
+POST /web-api/v1/invoices
+GET /web-api/v1/invoices/{invoice_id}
+PATCH /web-api/v1/invoices/{invoice_id}
+POST /web-api/v1/invoices/{invoice_id}/publish
+POST /web-api/v1/invoices/{invoice_id}/payments
+POST /web-api/v1/invoices/{invoice_id}/remind
 ```
 
 Roles:
@@ -450,12 +463,12 @@ Roles:
 ## 14. Announcement APIs
 
 ```http
-GET /api/v1/announcements
-POST /api/v1/announcements
-GET /api/v1/announcements/{announcement_id}
-PATCH /api/v1/announcements/{announcement_id}
-POST /api/v1/announcements/{announcement_id}/ai-rewrite
-POST /api/v1/announcements/{announcement_id}/send
+GET /web-api/v1/announcements
+POST /web-api/v1/announcements
+GET /web-api/v1/announcements/{announcement_id}
+PATCH /web-api/v1/announcements/{announcement_id}
+POST /web-api/v1/announcements/{announcement_id}/ai-rewrite
+POST /web-api/v1/announcements/{announcement_id}/send
 ```
 
 Send request:
@@ -488,7 +501,7 @@ Send request:
 
 ## 16. API Versioning
 
-Use `/api/v1` for MVP.
+MVP dùng `v1` cho cả ba prefix: `/web-api/v1`, `/mobile-api/v1`, `/api/v1/auth`.
 
-Breaking changes require `/api/v2`. Non-breaking additions can stay in v1.
+Breaking changes require `v2` (ví dụ `/web-api/v2`). Non-breaking additions can stay in v1.
 

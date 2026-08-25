@@ -1,0 +1,2 @@
+# sqlc reads the schema from ./migrations (see sqlc.yaml). This directory is
+# kept for optional standalone schema snapshots used by tooling/diagrams.

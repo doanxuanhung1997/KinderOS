@@ -293,3 +293,18 @@ Each environment needs:
 - Separate OpenAI keys.
 - Separate notification config.
 
+## 16. Time And Timezone (ADR-012)
+
+Hệ thống dùng mô hình 2 lớp để xử lý thời gian:
+
+- **Layer 1 — Timestamp** (`created_at`, `updated_at`, `sent_at`, `paid_at`, `occurred_at`, `appointment_at`...): lưu UTC (`timestamptz`); convert sang `users.timezone` ở lớp response DTO khi trả về client. Service/repository luôn làm việc với UTC.
+- **Layer 2 — Ngày nghiệp vụ dùng chung** (`attendance_date`, `report_date`, `billing_period`, và mốc today/this-month của dashboard): neo theo `schools.timezone` (default `Asia/Ho_Chi_Minh`), độc lập với người xem. Dùng một helper chung để tính biên ngày/tháng — không dùng UTC thuần, không dùng `users.timezone`.
+
+Lý do tách lớp: ngày nghiệp vụ là giá trị dùng chung cho cả trường; nếu neo theo timezone từng user, hai user khác timezone sẽ tính ra ngày khác nhau cho cùng một record → vỡ unique `(student_id, attendance_date)` và dashboard "đi học hôm nay" không xác định.
+
+## 17. Deployment Topology (ADR-009 / ADR-010)
+
+- Một deployable duy nhất `preschool-api` (Modular Monolith). Identity là module nội bộ, verify JWT signature tại chỗ — không có `identity-api` riêng và không gọi identity mỗi request.
+- Route group: `/web-api/v1` (owner/admin) và `/mobile-api/v1` (teacher/parent); auth dùng chung `/api/v1/auth`.
+- **Không** có `admin-api` và **không** có subscription/billing trong MVP. Provisioning school/owner đầu tiên bằng script/CLI nội bộ.
+

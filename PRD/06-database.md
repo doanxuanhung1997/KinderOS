@@ -57,9 +57,14 @@ Fields:
 - bank_account_name text.
 - bank_account_number text.
 - transfer_note_template text.
+- timezone text not null default 'Asia/Ho_Chi_Minh'.
 - status text not null default active.
 - created_at timestamptz.
 - updated_at timestamptz.
+
+Notes:
+
+- `timezone` là **business-day anchor** cho dữ liệu ngày dùng chung của trường (ADR-012, layer 2): `attendance_date`, `report_date`, `billing_period`, và mốc today/this-month của dashboard đều tính theo timezone này, độc lập với người xem.
 
 ### 4.2 users
 
@@ -69,22 +74,32 @@ Fields:
 
 - id UUID PK.
 - full_name text not null.
+- username text.
 - phone text.
 - email text.
 - password_hash text.
 - avatar_url text.
+- timezone text not null default 'Asia/Ho_Chi_Minh'.
 - status text not null default active.
 - created_at timestamptz.
 - updated_at timestamptz.
 
+Constraints:
+
+- Partial unique index trên `username` (WHERE username IS NOT NULL) — ADR-015.
+- Partial unique index trên `phone` (WHERE phone IS NOT NULL) — ADR-015. Mỗi identifier ⇒ đúng một user.
+
 Notes:
 
-- `phone` hoặc `email` cần unique nếu dùng làm login identifier.
-- Có thể hỗ trợ OTP sau.
+- Login identifier là `username` hoặc `phone` + `password` cho mọi role, cả Web lẫn Mobile (ADR-014). Không dùng OTP trong MVP; có thể bổ sung sau.
+- `email` là tùy chọn, không phải identifier chính ở MVP.
+- `timezone` dùng để **hiển thị timestamp** theo giờ người dùng (ADR-012, layer 1); không dùng để tính ngày nghiệp vụ dùng chung — cái đó neo theo `schools.timezone`.
+- Đặt mật khẩu lần đầu / reset qua **invite link + token** (ADR-014).
+- Phone của phụ huynh có thể trùng nhau ở bảng `guardians` (cha/mẹ chung số); ràng buộc unique chỉ áp ở tầng `users` (login), không áp ở `guardians`.
 
 ### 4.3 school_users
 
-Purpose: user thuộc school với role cụ thể.
+Purpose: user thuộc school với role cụ thể. Đây là **nguồn chân lý về membership + role** (ADR-013); tenant middleware resolve acting role từ bảng này (ADR-011).
 
 Fields:
 
@@ -198,6 +213,11 @@ Fields:
 - status text not null default active.
 - created_at timestamptz.
 - updated_at timestamptz.
+
+Notes:
+
+- `user_id` nullable: hồ sơ guardian tồn tại được trước khi phụ huynh được mời vào app (ADR-013).
+- `phone` **được phép trùng** giữa các hồ sơ (cha/mẹ chung số). Convert lead dedupe theo `(school_id, phone)` — không đặt unique cứng trên cột này (ADR-015).
 
 ### 4.9 student_guardians
 
@@ -540,4 +560,16 @@ MVP retention:
 - Do not hard delete students, invoices, payments, attendance, reports.
 - Use status or soft delete when necessary.
 - Media can be deleted only if no longer referenced or by explicit admin action.
+
+## 14. Pending Schema (to design)
+
+Các bảng sau chưa thiết kế, cần bổ sung ở migration/PRD tiếp theo (đồng bộ với code đã scaffold):
+
+- **Notification event model** (review gap B6). Backend đã có port `infrastructure/notification`, nhưng chưa có bảng lưu event/status để retry/debug (08-system-design.md §10 yêu cầu "data model phải sẵn sàng"). Events tối thiểu: announcement_sent, daily_report_sent, invoice_reminder, leave_request_submitted.
+- **Soft-delete policy chi tiết**: liệt kê bảng nào dùng `deleted_at` vs dùng cột `status`, và partial unique index kèm `WHERE deleted_at IS NULL` (review gap R13).
+
+## 15. Migration Status
+
+- `0001_init`: `schools`, `users`, `school_users` (đã có timezone/username/unique theo ADR-012/014/015). Đây là các bảng nền cho identity + tenant.
+- Các bảng nghiệp vụ còn lại (students, guardians, classes, attendance, daily_reports, invoices, payments, leads, announcements, timeline_items, leave_requests, ai_requests, audit_logs, notification) sẽ thêm ở các migration kế tiếp theo đúng thứ tự phụ thuộc FK.
 

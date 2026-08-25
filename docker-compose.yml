@@ -1,0 +1,40 @@
+# Local/staging stack (08-system-design.md §11). Managed Postgres/Redis in prod.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: kinderos
+      POSTGRES_PASSWORD: kinderos
+      POSTGRES_DB: kinderos
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kinderos"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  api:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: local
+      HTTP_PORT: "8080"
+      DATABASE_URL: postgres://kinderos:kinderos@postgres:5432/kinderos?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: local-dev-secret-change-me
+      DEFAULT_TIMEZONE: Asia/Ho_Chi_Minh
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:
