@@ -34,7 +34,7 @@ func Load() (*Config, error) {
 	cfg := &Config{
 		AppEnv:          env("APP_ENV", "local"),
 		HTTPPort:        env("HTTP_PORT", "8080"),
-		DatabaseURL:     env("DATABASE_URL", "postgres://kinderos:kinderos@localhost:5432/kinderos?sslmode=disable"),
+		DatabaseURL:     env("DATABASE_URL", "postgres://kinderos:kinderos@localhost:5433/kinderos?sslmode=disable"),
 		RedisURL:        env("REDIS_URL", "redis://localhost:6379/0"),
 		JWTSecret:       env("JWT_SECRET", ""),
 		AccessTokenTTL:  envDuration("ACCESS_TOKEN_TTL", time.Hour),
