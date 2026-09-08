@@ -5,7 +5,7 @@
 > - **Một deployable duy nhất** `preschool-api` (Modular Monolith). `identity-api` **không** deploy riêng ở MVP — Identity là **module nội bộ** (`internal/domain/identity`), verify JWT signature tại chỗ (ADR-009).
 > - **Không có `admin-api`** trong MVP. Provisioning school/owner đầu tiên bằng **script/CLI nội bộ** (ADR-010).
 > - **Không có domain/bảng `subscription` và `billing`** trong MVP (ADR-010). Các phần `subscription_controller`, `billing_controller`, `admin_api/`, domain `subscription/` bên dưới là **định hướng Phase 2/3**, chưa thuộc scope hiện tại.
-> - Route group thực tế: `/web-api/v1`, `/mobile-api/v1`, và auth dùng chung `/api/v1/auth`.
+> - Route group thực tế: `/web-api/v1`, `/mobile-api/v1`, và auth dùng chung `/identity-api/v1`.
 > - Bổ sung timezone 2 lớp (`users.timezone`, `schools.timezone` — ADR-012) và auth username/phone + password (ADR-014/015).
 
 ## 1. Mục tiêu
@@ -788,7 +788,7 @@ Identity không nên chứa toàn bộ preschool business logic.
 Sau login:
 
 ```http
-POST /identity-api/v1/auth/login
+POST /identity-api/v1/login
 ```
 
 Identity trả:

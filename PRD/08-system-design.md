@@ -305,6 +305,6 @@ Lý do tách lớp: ngày nghiệp vụ là giá trị dùng chung cho cả trư
 ## 17. Deployment Topology (ADR-009 / ADR-010)
 
 - Một deployable duy nhất `preschool-api` (Modular Monolith). Identity là module nội bộ, verify JWT signature tại chỗ — không có `identity-api` riêng và không gọi identity mỗi request.
-- Route group: `/web-api/v1` (owner/admin) và `/mobile-api/v1` (teacher/parent); auth dùng chung `/api/v1/auth`.
+- Route group: `/web-api/v1` (owner/admin) và `/mobile-api/v1` (teacher/parent); auth dùng chung `/identity-api/v1`.
 - **Không** có `admin-api` và **không** có subscription/billing trong MVP. Provisioning school/owner đầu tiên bằng script/CLI nội bộ.
 

@@ -1,8 +1,13 @@
-.PHONY: run build test tidy sqlc migrate-up migrate-down up down fmt vet
+.PHONY: run run-dev run-prod build test tidy sqlc migrate-up migrate-down up down fmt vet
 
 # --- Local run ---------------------------------------------------------------
-run:               ## Run the API locally
-	go run ./cmd/api
+run: run-dev       ## Run the API locally (alias for run-dev)
+
+run-dev:           ## Run the API with dev env (internal/config/dev/.env)
+	APP_ENV=local go run ./cmd/api
+
+run-prod:          ## Run the API with prod env (internal/config/prod/.env)
+	APP_ENV=production go run ./cmd/api
 
 build:             ## Build the API binary
 	go build -o bin/api ./cmd/api

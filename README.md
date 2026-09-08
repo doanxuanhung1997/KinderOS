@@ -63,7 +63,7 @@ are scaffolded with package docs.
 ## Getting started
 
 ```bash
-cp .env.example .env
+cp internal/config/dev/.env.example internal/config/dev/.env   # prod: internal/config/prod/
 make up            # postgres + redis + api via docker compose
 # or run locally against your own postgres/redis:
 make migrate-up    # requires golang-migrate

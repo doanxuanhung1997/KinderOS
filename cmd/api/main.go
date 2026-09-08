@@ -18,6 +18,7 @@ import (
 
 	"kinderos/internal/appctx"
 	"kinderos/internal/config"
+	"kinderos/internal/controller/identity_api"
 	"kinderos/internal/controller/mobile_api"
 	"kinderos/internal/controller/web_api"
 	"kinderos/internal/domain/identity"
@@ -38,6 +39,13 @@ func main() {
 }
 
 func run(logger *slog.Logger) error {
+	// Pick the env file by APP_ENV (dev vs prod) and load it into the process
+	// environment. Missing file is a no-op; real environment variables always
+	// take precedence over the file.
+	if err := config.LoadDotenv(config.DotenvPathFor(os.Getenv("APP_ENV"))); err != nil {
+		return err
+	}
+
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -61,16 +69,20 @@ func run(logger *slog.Logger) error {
 	// --- Repositories (postgres implementations) ----------------------------
 	membershipRepo := postgresrepo.NewMembershipRepository(pool)
 	schoolRepo := postgresrepo.NewSchoolRepository(pool)
+	userRepo := postgresrepo.NewUserRepository(pool)
 	// txManager plugs into multi-repository workflows (e.g. payment recording,
 	// lead conversion) as those services are implemented (architecture §23).
 	_ = database.NewTxManager(pool)
 
 	// --- Domain services (share across API groups, architecture §18) --------
 	verifier := identity.NewVerifier(cfg.JWTSecret)
+	issuer := identity.NewIssuer(cfg.JWTSecret, cfg.AccessTokenTTL, cfg.RefreshTokenTTL)
 	membershipSvc := identity.NewMembershipService(membershipRepo)
+	authSvc := identity.NewAuthService(userRepo, issuer)
 	schoolSvc := school.NewService(schoolRepo)
 
 	// --- Controllers --------------------------------------------------------
+	authController := identity_api.NewAuthController(authSvc)
 	schoolController := web_api.NewSchoolController(schoolSvc)
 
 	// --- Middleware (constrained acting roles per group, ADR-011) -----------
@@ -91,6 +103,13 @@ func run(logger *slog.Logger) error {
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
+	})
+
+	// Shared auth group. login/refresh/logout are public; /me uses Auth only
+	// (authenticated but no tenant context).
+	identity_api.RegisterRoutes(r, identity_api.Deps{
+		Auth:       authMW,
+		Controller: authController,
 	})
 
 	web_api.RegisterRoutes(r, web_api.Deps{

@@ -18,7 +18,7 @@ API groups (ADR-009 — một deployable, chia route theo client):
 ```text
 /web-api/v1      Website Admin  (owner, admin)
 /mobile-api/v1   Mobile app     (teacher, parent)
-/api/v1/auth     Shared auth    (login/refresh/logout — dùng chung cho cả 2 client)
+/identity-api/v1 Shared auth    (login/refresh/logout/me — dùng chung cho cả 2 client)
 ```
 
 Không có `admin-api` trong MVP (ADR-010: provisioning school/owner bằng script/CLI nội bộ, chưa có subscription/billing). Web và Mobile dùng chung Service layer nhưng có DTO riêng.
@@ -28,7 +28,7 @@ Không có `admin-api` trong MVP (ADR-010: provisioning school/owner bằng scri
 ### 2.1 Login
 
 ```http
-POST /api/v1/auth/login
+POST /identity-api/v1/login
 ```
 
 Request:
@@ -60,7 +60,52 @@ Response:
 }
 ```
 
-### 2.2 Select School Context And Acting Role
+### 2.2 Refresh
+
+Đổi refresh token lấy cặp token mới. Access token là stateless (ADR-009).
+
+```http
+POST /identity-api/v1/refresh
+```
+
+Request:
+
+```json
+{ "refresh_token": "..." }
+```
+
+Response:
+
+```json
+{ "access_token": "...", "refresh_token": "..." }
+```
+
+- 401 nếu refresh token không hợp lệ / hết hạn / không phải loại `refresh`.
+
+### 2.3 Logout
+
+```http
+POST /identity-api/v1/logout
+```
+
+Access token là stateless nên logout là client-side discard; server trả `204`.
+Thu hồi refresh token sẽ bổ sung khi có token store.
+
+### 2.4 Current User
+
+Trả identity của user đang đăng nhập (dùng chung shape `user` với login).
+Cần access token, KHÔNG cần tenant context (`X-School-Id`).
+
+```http
+GET /identity-api/v1/me
+Authorization: Bearer <access_token>
+```
+
+Response: giống object `user` trong Login (§2.1).
+
+- 401 nếu thiếu / sai access token (refresh token bị từ chối tại đây).
+
+### 2.5 Select School Context And Acting Role
 
 Frontend sends the tenant selector, and — on Mobile, where a user may hold
 several roles in one school — the acting role (ADR-011):
@@ -501,7 +546,7 @@ Send request:
 
 ## 16. API Versioning
 
-MVP dùng `v1` cho cả ba prefix: `/web-api/v1`, `/mobile-api/v1`, `/api/v1/auth`.
+MVP dùng `v1` cho cả ba prefix: `/web-api/v1`, `/mobile-api/v1`, `/identity-api/v1`.
 
 Breaking changes require `v2` (ví dụ `/web-api/v2`). Non-breaking additions can stay in v1.
 

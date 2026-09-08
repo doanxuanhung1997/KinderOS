@@ -37,6 +37,9 @@ func (v *Verifier) Verify(token string) (string, error) {
 	if !ok || !parsed.Valid {
 		return "", errors.New("invalid token claims")
 	}
+	if typ, _ := claims["typ"].(string); typ == typeRefresh {
+		return "", errors.New("refresh token cannot be used as access token")
+	}
 	sub, _ := claims["sub"].(string)
 	if sub == "" {
 		return "", errors.New("token missing subject")
